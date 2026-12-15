@@ -1,0 +1,39 @@
+name: BaseFinder 26.2 build
+
+on:
+  push:
+    branches:
+      - basefinder-26.2
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Java 25
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Build Wurst
+        run: |
+          chmod +x ./gradlew
+          ./gradlew --no-daemon build
+
+      - name: Upload JARs
+        uses: actions/upload-artifact@v4
+        with:
+          name: Wurst-BaseFinder-MC26.2
+          path: build/libs/*.jar
+          if-no-files-found: error
+          retention-days: 14
