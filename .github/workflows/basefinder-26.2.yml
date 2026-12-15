@@ -25,10 +25,13 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Build Wurst
+      - name: Apply project formatting
         run: |
           chmod +x ./gradlew
-          ./gradlew --no-daemon build
+          ./gradlew --no-daemon spotlessApply
+
+      - name: Build Wurst
+        run: ./gradlew --no-daemon build
 
       - name: Upload JARs
         uses: actions/upload-artifact@v4
