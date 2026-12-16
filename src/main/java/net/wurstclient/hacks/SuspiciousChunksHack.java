@@ -44,7 +44,8 @@ public final class SuspiciousChunksHack extends Hack
 		"Chunks with enough player-use evidence are highlighted in this color.",
 		new Color(255, 80, 20));
 	private final Map<ChunkPos, Set<String>> evidence = new HashMap<>();
-	private final Map<ChunkPos, Integer> counts = new HashMap<>();
+	private final Map<ChunkPos, Set<BlockPos>> evidencePositions = new HashMap<>();
+	private int scanY;
 	private BufferWithLayer buffer;
 	private RegionPos bufferRegion;
 	private int suspiciousCount;
@@ -69,6 +70,8 @@ public final class SuspiciousChunksHack extends Hack
 	{
 		EVENTS.add(UpdateListener.class, this);
 		EVENTS.add(RenderListener.class, this);
+		if(MC.level != null)
+			scanY = MC.level.getMinY();
 		resetScan();
 	}
 
@@ -78,7 +81,7 @@ public final class SuspiciousChunksHack extends Hack
 		EVENTS.remove(UpdateListener.class, this);
 		EVENTS.remove(RenderListener.class, this);
 		evidence.clear();
-		counts.clear();
+		evidencePositions.clear();
 		suspiciousCount = 0;
 		closeBuffer();
 	}
@@ -86,7 +89,7 @@ public final class SuspiciousChunksHack extends Hack
 	private void resetScan()
 	{
 		evidence.clear();
-		counts.clear();
+		evidencePositions.clear();
 		suspiciousCount = 0;
 		closeBuffer();
 	}
@@ -96,30 +99,32 @@ public final class SuspiciousChunksHack extends Hack
 	{
 		if(MC.player == null || MC.level == null)
 			return;
-		int layer = MC.player.tickCount % 64;
-		if(layer == 0)
-			resetScan();
-		int step = Math.max(1, MC.level.getHeight() / 64);
-		int y = Math.max(MC.level.getMinY(), MC.level.getMaxY() - 1 - layer * step);
-		BlockPos center = BlockPos.containing(MC.player.getX(), y,
-			MC.player.getZ());
+		if(scanY < MC.level.getMinY() || scanY >= MC.level.getMaxY())
+			scanY = MC.level.getMinY();
 		int r = range.getValueI();
+		int baseX = MC.player.blockPosition().getX();
+		int baseZ = MC.player.blockPosition().getZ();
 		for(int x = -r; x <= r; x++)
 			for(int z = -r; z <= r; z++)
 			{
-				BlockPos pos = center.offset(x, 0, z);
+				BlockPos pos = new BlockPos(baseX + x, scanY, baseZ + z);
 				if(!MC.level.hasChunkAt(pos))
 					continue;
-				BlockState state = MC.level.getBlockState(pos);
-				String clue = getClue(state);
+				String clue = getClue(MC.level.getBlockState(pos));
 				if(clue == null)
 					continue;
 				ChunkPos chunk = new ChunkPos(pos.getX() >> 4, pos.getZ() >> 4);
 				evidence.computeIfAbsent(chunk, key -> new HashSet<>()).add(clue);
-				counts.merge(chunk, 1, Integer::sum);
+				evidencePositions.computeIfAbsent(chunk, key -> new HashSet<>()).add(pos);
 			}
-		if(layer == 63)
+		scanY++;
+		if(scanY >= MC.level.getMaxY())
+		{
 			buildBuffer();
+			evidence.clear();
+			evidencePositions.clear();
+			scanY = MC.level.getMinY();
+		}
 	}
 
 	private String getClue(BlockState state)
@@ -156,7 +161,7 @@ public final class SuspiciousChunksHack extends Hack
 		Set<ChunkPos> candidates = new HashSet<>();
 		for(Map.Entry<ChunkPos, Set<String>> entry : evidence.entrySet())
 		{
-			int count = counts.getOrDefault(entry.getKey(), 0);
+			int count = evidencePositions.getOrDefault(entry.getKey(), Set.of()).size();
 			Set<String> types = entry.getValue();
 			if(count >= threshold && (types.size() >= 2
 				|| types.contains("interactive") && count >= threshold + 2))

@@ -88,7 +88,18 @@ public final class BaseFinderHack extends Hack
 		"minecraft:spruce_log", "minecraft:stone", "minecraft:sunflower",
 		"minecraft:tall_grass", "minecraft:tall_seagrass", "minecraft:tuff",
 		"minecraft:rooted_dirt", "minecraft:hanging_roots",
-		"minecraft:vine", "minecraft:water", "minecraft:white_tulip");
+		"minecraft:vine", "minecraft:water", "minecraft:white_tulip",
+		"minecraft:bamboo", "minecraft:bamboo_sapling", "minecraft:bamboo_stalk",
+		"minecraft:snow_block", "minecraft:snow_layer", "minecraft:powder_snow",
+		"minecraft:terracotta", "minecraft:white_terracotta",
+		"minecraft:orange_terracotta", "minecraft:magenta_terracotta",
+		"minecraft:light_blue_terracotta", "minecraft:yellow_terracotta",
+		"minecraft:lime_terracotta", "minecraft:pink_terracotta",
+		"minecraft:gray_terracotta", "minecraft:light_gray_terracotta",
+		"minecraft:cyan_terracotta", "minecraft:purple_terracotta",
+		"minecraft:blue_terracotta", "minecraft:brown_terracotta",
+		"minecraft:green_terracotta", "minecraft:red_terracotta",
+		"minecraft:black_terracotta");
 	
 	private final ColorSetting color = new ColorSetting("Color",
 		"Man-made blocks will be highlighted in this color.", Color.RED);
@@ -98,8 +109,8 @@ public final class BaseFinderHack extends Hack
 	private final ColorSetting roomColor = new ColorSetting("Room Color",
 		"Room-like structures will be highlighted in this color.", Color.CYAN);
 	private final SliderSetting range = new SliderSetting("Range",
-		"Horizontal scan radius in blocks. The scan covers the full world height.",
-		64, 16, 64, 1, SliderSetting.ValueDisplay.INTEGER);
+		"Horizontal scan radius in blocks. The scan covers the full world height. Larger ranges take longer and use more CPU.",
+		64, 16, 128, 1, SliderSetting.ValueDisplay.INTEGER);
 	
 	private ArrayList<String> blockNames;
 	
@@ -116,6 +127,7 @@ public final class BaseFinderHack extends Hack
 	private int messageTimer = 0;
 	private int counter;
 	private int roomCount;
+	private int scanY;
 	
 	private RegionPos lastRegion;
 	
@@ -136,9 +148,7 @@ public final class BaseFinderHack extends Hack
 		String name = getName() + " [";
 		
 		// counter
-		if(counter >= 10000)
-			name += "10000+ blocks";
-		else if(counter == 1)
+		if(counter == 1)
 			name += "1 block";
 		else if(counter == 0)
 			name += "nothing";
@@ -155,6 +165,7 @@ public final class BaseFinderHack extends Hack
 		// reset timer
 		messageTimer = 0;
 		roomCount = 0;
+		scanY = MC.level == null ? 0 : MC.level.getMinY();
 		blockNames = new ArrayList<>(naturalBlocks.getBlockNames());
 		Collections.sort(blockNames);
 		
@@ -191,7 +202,7 @@ public final class BaseFinderHack extends Hack
 	{
 		RegionPos region = RenderUtils.getCameraRegion();
 		if(!region.equals(lastRegion))
-			onUpdate();
+			uploadBuffers(region);
 		
 		if(vertexBuffer == null)
 			return;
@@ -214,80 +225,48 @@ public final class BaseFinderHack extends Hack
 	@Override
 	public void onUpdate()
 	{
-		int modulo = MC.player.tickCount % 64;
-		RegionPos region = RenderUtils.getCameraRegion();
-		
-		if(modulo == 0 || !region.equals(lastRegion))
-			uploadBuffers(region);
-
-		// reset matching blocks
-		if(modulo == 0)
-		{
-			matchingBlocks.clear();
-			storageBlocks.clear();
-		}
-		
-		int stepSize = Math.max(1, MC.level.getHeight() / 64);
-		int startY = MC.level.getMaxY() - 1 - modulo * stepSize;
-		int endY = Math.max(startY - stepSize, MC.level.getMinY());
-		
-		BlockPos playerPos =
-			BlockPos.containing(MC.player.getX(), 0, MC.player.getZ());
-		
-		// search matching blocks
-		loop: for(int y = startY; y > endY; y--)
-			for(int x = range.getValueI(); x > -range.getValueI(); x--)
-				for(int z = range.getValueI(); z > -range.getValueI(); z--)
-				{
-					if(matchingBlocks.size() >= 10000)
-						break loop;
-					
-					BlockPos pos = new BlockPos(playerPos.getX() + x, y,
-						playerPos.getZ() + z);
-					
-					// Never query chunks that the client has not received.
-					if(!MC.level.hasChunkAt(pos))
-						continue;
-					
-					if(Collections.binarySearch(blockNames,
-						BlockUtils.getName(pos)) >= 0)
-						continue;
-					
-					matchingBlocks.add(pos);
-					if(BlockUtils.isInteractive(MC.level.getBlockState(pos)))
-						storageBlocks.add(pos);
-				}
-			
-		if(modulo != 63)
+		if(MC.player == null || MC.level == null)
 			return;
 		
-		// update timer
-		if(matchingBlocks.size() < 10000)
-			messageTimer--;
-		else
-		{
-			// show message
-			if(messageTimer <= 0)
+		// Scan one complete horizontal slice per tick. Unlike the old 64-layer
+		// sampling, this visits every Y level and never stops at an arbitrary
+		// 10,000-block cap. Only client-loaded chunks are queried.
+		if(scanY < MC.level.getMinY() || scanY >= MC.level.getMaxY())
+			scanY = MC.level.getMinY();
+		
+		BlockPos playerPos = BlockPos.containing(MC.player.getX(), 0, MC.player.getZ());
+		int r = range.getValueI();
+		for(int x = -r; x <= r; x++)
+			for(int z = -r; z <= r; z++)
 			{
-				ChatUtils
-					.warning("BaseFinder found \u00a7lA LOT\u00a7r of blocks.");
-				ChatUtils.message(
-					"To prevent lag, it will only show the first 10000 blocks.");
+				BlockPos pos = new BlockPos(playerPos.getX() + x, scanY,
+					playerPos.getZ() + z);
+				if(!MC.level.hasChunkAt(pos))
+					continue;
+				if(Collections.binarySearch(blockNames, BlockUtils.getName(pos)) >= 0)
+					continue;
+				matchingBlocks.add(pos);
+				if(BlockUtils.isInteractive(MC.level.getBlockState(pos)))
+					storageBlocks.add(pos);
 			}
-			
-			// reset timer
-			messageTimer = 3;
-		}
 		
-		// update counter
+		scanY++;
 		counter = matchingBlocks.size();
+		if(scanY < MC.level.getMaxY())
+			return;
 		
-		// calculate vertices
+		// One full-height pass is complete. Rebuild the ESP buffers once, then
+		// start a fresh pass so chunks loaded later can be discovered as well.
+		roomLikeBlocks = findRoomLikeBlocks();
 		vertices = BlockVertexCompiler.compile(matchingBlocks);
 		storageVertices = BlockVertexCompiler.compile(storageBlocks);
-		roomLikeBlocks = findRoomLikeBlocks();
 		roomVertices = BlockVertexCompiler.compile(roomLikeBlocks);
+		RegionPos region = RenderUtils.getCameraRegion();
 		uploadBuffers(region);
+		roomCount = Math.max(roomCount, 0);
+		scanY = MC.level.getMinY();
+		matchingBlocks.clear();
+		storageBlocks.clear();
 	}
 
 	private void uploadBuffers(RegionPos region)

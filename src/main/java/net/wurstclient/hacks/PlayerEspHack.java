@@ -51,7 +51,6 @@ public final class PlayerEspHack extends Hack implements UpdateListener,
 			new FilterInvisibleSetting(this, false));
 	
 	private final ArrayList<Avatar> players = new ArrayList<>();
-	private Avatar nearestPlayer;
 	
 	public PlayerEspHack()
 	{
@@ -90,10 +89,6 @@ public final class PlayerEspHack extends Hack implements UpdateListener,
 		stream = entityFilters.applyTo(stream);
 		
 		players.addAll(stream.collect(Collectors.toList()));
-		nearestPlayer = players.stream()
-			.min((a, b) -> Float.compare(MC.player.distanceTo(a),
-				MC.player.distanceTo(b)))
-			.orElse(null);
 	}
 	
 	@Override
@@ -140,8 +135,6 @@ public final class PlayerEspHack extends Hack implements UpdateListener,
 	{
 		if(WURST.getFriends().contains(e.getName().getString()))
 			return 0x800000FF;
-		if(e == nearestPlayer)
-			return 0xFFFFFF00;
 		
 		float f = MC.player.distanceTo(e) / 20F;
 		float r = Math.clamp(2 - f, 0, 1);
