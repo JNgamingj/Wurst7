@@ -53,6 +53,10 @@ public final class NewChunksHack extends Hack
 	
 	private final NewChunksShowSetting show = new NewChunksShowSetting();
 	
+	private final CheckboxSetting usePaletteHeuristic = new CheckboxSetting(
+		"Use palette heuristic",
+		"Can detect some freshly generated chunks, but may produce false positives. Disabled by default.", false);
+	
 	private final CheckboxSetting showReasons = new CheckboxSetting(
 		"Show reasons",
 		"Highlights the fluid blocks that caused chunks to be marked as new/old.\n\n"
@@ -102,6 +106,7 @@ public final class NewChunksHack extends Hack
 		addSetting(style);
 		addSetting(show);
 		addSetting(showReasons);
+		addSetting(usePaletteHeuristic);
 		addSetting(showCounter);
 		addSetting(altitude);
 		addSetting(drawDistance);
@@ -193,19 +198,20 @@ public final class NewChunksHack extends Hack
 			|| notOldChunks.contains(chunkPos))
 			return;
 			
-		// Chunk generation can leave unused local palette entries until a disk
-		// round-trip.
-		for(LevelChunkSection section : chunk.getSections())
-			if(hasUnusedEntry(section.getBiomes(),
-				biome -> biome.is(Biomes.PLAINS))
-				|| hasUnusedEntry(section.getStates(),
-					state -> state.is(Blocks.AIR)))
-			{
-				newChunks.add(chunkPos);
-				if(logChunks.isChecked())
-					System.out.println("new chunk (palette) at " + chunkPos);
-				return;
-			}
+		// Palette leftovers can be useful clues, but are noisy on some servers.
+		// Keep this heuristic optional and disabled by default.
+		if(usePaletteHeuristic.isChecked())
+			for(LevelChunkSection section : chunk.getSections())
+				if(hasUnusedEntry(section.getBiomes(),
+					biome -> biome.is(Biomes.PLAINS))
+					|| hasUnusedEntry(section.getStates(),
+						state -> state.is(Blocks.AIR)))
+				{
+					newChunks.add(chunkPos);
+					if(logChunks.isChecked())
+						System.out.println("new chunk (palette) at " + chunkPos);
+					return;
+				}
 			
 		// Fluids should always generate still, with flow starting later through
 		// block updates. Therefore any chunk that contains flowing fluids in

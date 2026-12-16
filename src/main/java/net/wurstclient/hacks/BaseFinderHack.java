@@ -156,6 +156,7 @@ public final class BaseFinderHack extends Hack
 		messageTimer = 0;
 		roomCount = 0;
 		blockNames = new ArrayList<>(naturalBlocks.getBlockNames());
+		Collections.sort(blockNames);
 		
 		EVENTS.add(UpdateListener.class, this);
 		EVENTS.add(RenderListener.class, this);
