@@ -114,7 +114,7 @@ public final class SuspiciousChunksHack extends Hack
 				String clue = getClue(state);
 				if(clue == null)
 					continue;
-				ChunkPos chunk = new ChunkPos(pos);
+				ChunkPos chunk = new ChunkPos(pos.getX() >> 4, pos.getZ() >> 4);
 				evidence.computeIfAbsent(chunk, key -> new HashSet<>()).add(clue);
 				counts.merge(chunk, 1, Integer::sum);
 			}
