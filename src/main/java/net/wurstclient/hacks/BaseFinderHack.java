@@ -246,13 +246,13 @@ public final class BaseFinderHack extends Hack
 		RenderUtils.applyRegionalRenderOffset(matrixStack, region);
 		
 		vertexBuffer.draw(matrixStack, WurstRenderLayers.ESP_QUADS,
-			color.getColorF(), 0.25F);
+			color.getColorF(), 0.07F);
 		if(storageBuffer != null)
 			storageBuffer.draw(matrixStack, WurstRenderLayers.ESP_QUADS,
-				storageColor.getColorF(), 0.45F);
+				storageColor.getColorF(), 0.18F);
 		if(roomBuffer != null)
 			roomBuffer.draw(matrixStack, WurstRenderLayers.ESP_QUADS,
-				roomColor.getColorF(), 0.35F);
+				roomColor.getColorF(), 0.10F);
 		
 		matrixStack.popPose();
 	}
@@ -370,10 +370,15 @@ public final class BaseFinderHack extends Hack
 			// not room walls. Keep sparse, bounded structures as room candidates.
 			double boxVolume = (double)width * height * depth;
 			double fillRatio = component.size() / boxVolume;
+			boolean hasNearbyStorage = storageBlocks.stream().anyMatch(storage ->
+				Math.abs(storage.getX() - minX) <= width + 8
+					&& Math.abs(storage.getZ() - minZ) <= depth + 8
+					&& storage.getY() >= minY - 8
+					&& storage.getY() <= maxY + 8);
 			if(component.size() >= 20 && width >= 4 && depth >= 4
 				&& height >= 3 && height <= 16
 				&& width <= 48 && depth <= 48
-				&& fillRatio < 0.55)
+				&& fillRatio < 0.55 && hasNearbyStorage)
 			{
 				roomCount++;
 				result.addAll(component);
