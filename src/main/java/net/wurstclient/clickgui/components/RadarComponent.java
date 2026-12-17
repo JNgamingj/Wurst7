@@ -12,123 +12,126 @@ import org.joml.Matrix3x2fStack;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.util.Mth;
-import net.minecraft.world.entity.Avatar;
-import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.Mob;
-import net.minecraft.world.phys.Vec3;
 import net.wurstclient.clickgui.ClickGui;
 import net.wurstclient.clickgui.ClickGuiIcons;
 import net.wurstclient.clickgui.Component;
 import net.wurstclient.hacks.RadarHack;
-import net.wurstclient.util.EntityUtils;
-import net.wurstclient.util.MobDisposition;
+import net.wurstclient.hacks.RadarHack.PlayerTrack;
 import net.wurstclient.util.RenderUtils;
 
 public final class RadarComponent extends Component
 {
 	private final RadarHack hack;
-	
+
 	public RadarComponent(RadarHack hack)
 	{
 		this.hack = hack;
 		setWidth(getDefaultWidth());
 		setHeight(getDefaultHeight());
 	}
-	
+
 	@Override
 	public void render(GuiGraphicsExtractor extractor, int mouseX, int mouseY,
 		float partialTicks)
 	{
-		// Can't make this a field because RadarComponent is initialized earlier
-		// than ClickGui.
 		ClickGui gui = WURST.getGui();
-		
 		int x1 = getX();
-		int x2 = x1 + getWidth();
 		int y1 = getY();
+		int x2 = x1 + getWidth();
 		int y2 = y1 + getHeight();
-		float middleX = (x1 + x2) / 2F;
-		float middleY = (y1 + y2) / 2F;
-		
-		// tooltip
+		float centerX = (x1 + x2) / 2F;
+		float centerY = (y1 + y2) / 2F;
+
 		if(isHovering(mouseX, mouseY))
 			gui.setTooltip("");
-		
-		// background
-		extractor.fill(x1, y1, x2, y2,
-			RenderUtils.toIntColor(gui.getBgColor(), gui.getOpacity()));
-		
+
+		// A restrained translucent-glass panel with a soft inner surface.
+		extractor.fill(x1 + 1, y1 + 1, x2 - 1, y2 - 1, 0xB8101A28);
+		extractor.fill(x1 + 2, y1 + 2, x2 - 2, y1 + 3, 0x70FFFFFF);
+		extractor.fill(x1 + 2, y2 - 3, x2 - 2, y2 - 2, 0x50000000);
+		extractor.fill(x1 + 2, y1 + 2, x1 + 3, y2 - 2, 0x38FFFFFF);
+		extractor.fill(x2 - 3, y1 + 2, x2 - 2, y2 - 2, 0x38000000);
+		extractor.fill(x1 + 5, y1 + 5, x2 - 5, y2 - 5, 0x421C3448);
+
+		// Fine grid and center axes make direction and scale easier to read.
+		for(int i = 1; i <= 3; i++)
+		{
+			int offset = getWidth() * i / 4;
+			int gridColor = 0x304DD7F2;
+			extractor.fill(x1 + offset, y1 + 6, x1 + offset + 1, y2 - 6,
+				gridColor);
+			extractor.fill(x1 + 6, y1 + offset, x2 - 6, y1 + offset + 1,
+				gridColor);
+		}
+		extractor.fill((int)centerX, y1 + 5, (int)centerX + 1, y2 - 5,
+			0x6079B6C8);
+		extractor.fill(x1 + 5, (int)centerY, x2 - 5, (int)centerY + 1,
+			0x6079B6C8);
+
 		Matrix3x2fStack matrixStack = extractor.pose();
 		matrixStack.pushMatrix();
-		matrixStack.translate(middleX, middleY);
-		
+		matrixStack.translate(centerX, centerY);
+
 		LocalPlayer player = MC.player;
-		if(!hack.isRotateEnabled())
+		if(player != null && !hack.isRotateEnabled())
 			matrixStack.rotate((180 + player.getYRot()) * Mth.DEG_TO_RAD);
-		
-		// arrow
-		ClickGuiIcons.drawRadarArrow(extractor, -2, -2, 2, 2);
-		
+
+		ClickGuiIcons.drawRadarArrow(extractor, -3, -3, 3, 3);
 		matrixStack.popMatrix();
-		Vec3 lerpedPlayerPos = EntityUtils.getLerpedPos(player, partialTicks);
-		
-		// points
-		for(Entity e : hack.getEntities())
+
+		if(player == null)
+			return;
+
+		double mapRadius = Math.max(1, hack.getRadius());
+		for(PlayerTrack track : hack.getPlayerTracks())
 		{
-			Vec3 lerpedEntityPos = EntityUtils.getLerpedPos(e, partialTicks);
-			double diffX = lerpedEntityPos.x - lerpedPlayerPos.x;
-			double diffZ = lerpedEntityPos.z - lerpedPlayerPos.z;
-			double distance = Math.sqrt(diffX * diffX + diffZ * diffZ)
-				* (getWidth() * 0.5 / hack.getRadius());
-			double neededRotation = Math.toDegrees(Math.atan2(diffZ, diffX));
-			double angle;
-			if(hack.isRotateEnabled())
-				angle = Math.toRadians(player.getYRot() - neededRotation - 90);
+			double dx = track.getX() - player.getX();
+			double dz = track.getZ() - player.getZ();
+			double distance = Math.hypot(dx, dz);
+
+			double angleToTarget = Math.atan2(dz, dx);
+			double angle = hack.isRotateEnabled()
+				? angleToTarget - player.getYRot() * Mth.DEG_TO_RAD
+					- Math.PI / 2
+				: angleToTarget - Math.PI / 2;
+
+			double mapDistance = Math.min(distance / mapRadius, 1.0)
+				* (getWidth() * 0.5 - 9);
+			float renderX = (float)(Math.sin(angle) * mapDistance);
+			float renderY = (float)(-Math.cos(angle) * mapDistance);
+
+			float dotX = centerX + renderX;
+			float dotY = centerY + renderY;
+			long age = Math.max(0, System.currentTimeMillis()
+				- track.getLastSeen());
+
+			int color;
+			if(track == hack.getNearestPlayerTrack())
+				color = 0xFFFFD166;
+			else if(age < 15000)
+				color = 0xFF65D7F2;
 			else
-				angle = Math.toRadians(180 - neededRotation - 90);
-			double renderX = Math.sin(angle) * distance;
-			double renderY = Math.cos(angle) * distance;
-			
-			if(Math.abs(renderX) > getWidth() / 2.0
-				|| Math.abs(renderY) > getHeight() / 2.0)
-				continue;
-			
-			float ex1 = middleX + (float)renderX - 0.5F;
-			float ex2 = middleX + (float)renderX + 0.5F;
-			float ey1 = middleY + (float)renderY - 0.5F;
-			float ey2 = middleY + (float)renderY + 0.5F;
-			RenderUtils.fill2D(extractor, ex1, ey1, ex2, ey2,
-				getEntityColor(e));
+				color = 0xA0789AAA;
+
+			float dotSize = track == hack.getNearestPlayerTrack() ? 4 : 3;
+			RenderUtils.fill2D(extractor, dotX - dotSize, dotY - dotSize,
+				dotX + dotSize, dotY + dotSize, color);
 		}
+
+		// Bright center point marks the local player.
+		RenderUtils.fill2D(extractor, centerX - 2, centerY - 2,
+			centerX + 2, centerY + 2, 0xFFF3F7FA);
 	}
-	
-	private int getEntityColor(Entity e)
-	{
-		if(WURST.getFriends().isFriend(e))
-			return 0xFF0000FF;
-		if(e == hack.getNearestPlayer())
-			return 0xFFFFFF00;
-		if(e instanceof Avatar)
-			return 0xFFFF0000;
-		if(e instanceof Mob mob)
-			return switch(MobDisposition.of(mob))
-			{
-				case HOSTILE -> 0xFFFF8000;
-				case NEUTRAL -> 0xFFFFFF00;
-				case PASSIVE -> 0xFF00FF00;
-			};
-		return 0xFF808080;
-	}
-	
+
 	@Override
 	public int getDefaultWidth()
 	{
-		return 96;
+		return 160;
 	}
-	
+
 	@Override
 	public int getDefaultHeight()
 	{
-		return 96;
+		return 160;
 	}
 }
