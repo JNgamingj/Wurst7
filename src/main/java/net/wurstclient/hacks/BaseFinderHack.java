@@ -99,7 +99,42 @@ public final class BaseFinderHack extends Hack
 		"minecraft:cyan_terracotta", "minecraft:purple_terracotta",
 		"minecraft:blue_terracotta", "minecraft:brown_terracotta",
 		"minecraft:green_terracotta", "minecraft:red_terracotta",
-		"minecraft:black_terracotta");
+		"minecraft:black_terracotta",
+		"minecraft:basalt", "minecraft:polished_basalt",
+		"minecraft:blackstone", "minecraft:polished_blackstone",
+		"minecraft:polished_blackstone_bricks", "minecraft:cracked_polished_blackstone_bricks",
+		"minecraft:gilded_blackstone", "minecraft:netherrack",
+		"minecraft:nether_gold_ore", "minecraft:nether_quartz_ore",
+		"minecraft:ancient_debris", "minecraft:magma_block",
+		"minecraft:soul_sand", "minecraft:soul_soil",
+		"minecraft:crimson_nylium", "minecraft:warped_nylium",
+		"minecraft:crimson_stem", "minecraft:warped_stem",
+		"minecraft:stripped_crimson_stem", "minecraft:stripped_warped_stem",
+		"minecraft:crimson_hyphae", "minecraft:warped_hyphae",
+		"minecraft:stripped_crimson_hyphae", "minecraft:stripped_warped_hyphae",
+		"minecraft:crimson_roots", "minecraft:warped_roots",
+		"minecraft:nether_sprouts", "minecraft:weeping_vines",
+		"minecraft:weeping_vines_plant", "minecraft:twisting_vines",
+		"minecraft:twisting_vines_plant", "minecraft:shroomlight",
+		"minecraft:crimson_fungus", "minecraft:warped_fungus",
+		"minecraft:nether_wart_block", "minecraft:warped_wart_block",
+		"minecraft:glowstone", "minecraft:fire", "minecraft:soul_fire",
+		"minecraft:end_stone", "minecraft:end_stone_bricks",
+		"minecraft:chorus_plant", "minecraft:chorus_flower",
+		"minecraft:purpur_block", "minecraft:purpur_pillar",
+		"minecraft:end_rod", "minecraft:obsidian",
+		"minecraft:packed_mud", "minecraft:mud", "minecraft:muddy_mangrove_roots",
+		"minecraft:mangrove_roots", "minecraft:mangrove_leaves",
+		"minecraft:mangrove_log", "minecraft:mangrove_propagule",
+		"minecraft:cherry_log", "minecraft:cherry_leaves",
+		"minecraft:stripped_cherry_log", "minecraft:cherry_sapling",
+		"minecraft:pink_petals", "minecraft:leaf_litter",
+		"minecraft:pale_moss_block", "minecraft:pale_moss_carpet",
+		"minecraft:pale_hanging_moss", "minecraft:pale_oak_log",
+		"minecraft:pale_oak_leaves", "minecraft:pale_oak_sapling",
+		"minecraft:resin_block", "minecraft:resin_bricks",
+		"minecraft:ochre_froglight", "minecraft:verdant_froglight",
+		"minecraft:pearlescent_froglight");
 	
 	private final ColorSetting color = new ColorSetting("Color",
 		"Man-made blocks will be highlighted in this color.", Color.RED);
@@ -331,9 +366,14 @@ public final class BaseFinderHack extends Hack
 			int width = maxX - minX + 1;
 			int height = maxY - minY + 1;
 			int depth = maxZ - minZ + 1;
+			// Dense connected masses are usually terrain (mountains, cliffs, caves),
+			// not room walls. Keep sparse, bounded structures as room candidates.
+			double boxVolume = (double)width * height * depth;
+			double fillRatio = component.size() / boxVolume;
 			if(component.size() >= 20 && width >= 4 && depth >= 4
 				&& height >= 3 && height <= 16
-				&& width <= 48 && depth <= 48)
+				&& width <= 48 && depth <= 48
+				&& fillRatio < 0.55)
 			{
 				roomCount++;
 				result.addAll(component);
