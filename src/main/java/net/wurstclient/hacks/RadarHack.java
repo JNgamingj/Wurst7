@@ -120,6 +120,7 @@ public final class RadarHack extends Hack implements UpdateListener
 		entities.clear();
 		if(MC.player == null)
 		{
+			window.setInvisible(true);
 			nearestPlayer = null;
 			nearestPlayerTrack = null;
 			return;
