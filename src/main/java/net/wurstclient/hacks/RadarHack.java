@@ -49,6 +49,9 @@ public final class RadarHack extends Hack implements UpdateListener
 		"Map scale in blocks. Players beyond this range are shown at the edge.",
 		1024, 64, 4096, 64, ValueDisplay.INTEGER);
 
+	private final CheckboxSetting showRadar =
+		new CheckboxSetting("Show Radar", true);
+
 	private final SliderSetting alertRadius = new SliderSetting("Popup radius",
 		"Show the radar only while a live player is within this distance.",
 		512, 64, 4096, 64, ValueDisplay.INTEGER);
@@ -75,6 +78,7 @@ public final class RadarHack extends Hack implements UpdateListener
 		super("Radar");
 		setCategory(Category.RENDER);
 		addSetting(radius);
+		addSetting(showRadar);
 		addSetting(alertRadius);
 		addSetting(rotate);
 		entityFilters.forEach(this::addSetting);
@@ -138,7 +142,8 @@ public final class RadarHack extends Hack implements UpdateListener
 		double nearestLiveDistance = visiblePlayers.stream()
 			.mapToDouble(player -> MC.player.distanceTo(player))
 			.min().orElse(Double.POSITIVE_INFINITY);
-		window.setInvisible(nearestLiveDistance > alertRadius.getValue());
+		window.setInvisible(!showRadar.isChecked()
+			|| nearestLiveDistance > alertRadius.getValue());
 
 		for(Avatar player : visiblePlayers)
 		{
