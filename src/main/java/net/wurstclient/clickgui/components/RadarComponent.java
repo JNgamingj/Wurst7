@@ -45,13 +45,26 @@ public final class RadarComponent extends Component
 		if(isHovering(mouseX, mouseY))
 			gui.setTooltip("");
 
-		// A restrained translucent-glass panel with a soft inner surface.
-		extractor.fill(x1 + 1, y1 + 1, x2 - 1, y2 - 1, 0xB8101A28);
-		extractor.fill(x1 + 2, y1 + 2, x2 - 2, y1 + 3, 0x70FFFFFF);
-		extractor.fill(x1 + 2, y2 - 3, x2 - 2, y2 - 2, 0x50000000);
-		extractor.fill(x1 + 2, y1 + 2, x1 + 3, y2 - 2, 0x38FFFFFF);
-		extractor.fill(x2 - 3, y1 + 2, x2 - 2, y2 - 2, 0x38000000);
-		extractor.fill(x1 + 5, y1 + 5, x2 - 5, y2 - 5, 0x421C3448);
+		// Layered translucent glass: cool tinted body, luminous rim,
+		// broad top reflection and a darker lower refraction band.
+		extractor.fill(x1 + 3, y1, x2 - 3, y2, 0xB80A1727);
+		extractor.fill(x1 + 1, y1 + 3, x2 - 1, y2 - 3, 0xB80A1727);
+		extractor.fill(x1 + 4, y1 + 4, x2 - 4, y2 - 4, 0x503B9AB8);
+		extractor.fill(x1 + 5, y1 + 5, x2 - 5, y1 + 25, 0x3EFFFFFF);
+		extractor.fill(x1 + 5, y1 + 6, x2 - 5, y1 + 7, 0x78FFFFFF);
+		extractor.fill(x1 + 6, y1 + 8, x1 + 8, y1 + 22, 0x30FFFFFF);
+		extractor.fill(x1 + 5, y2 - 12, x2 - 5, y2 - 5, 0x2814B8E8);
+		extractor.fill(x1 + 5, y2 - 5, x2 - 5, y2 - 4, 0x50000000);
+		extractor.fill(x1 + 4, y1 + 4, x1 + 5, y2 - 4, 0x70FFFFFF);
+		extractor.fill(x2 - 5, y1 + 4, x2 - 4, y2 - 4, 0x507BDCF5);
+		RenderUtils.drawBorder2D(extractor, x1 + 1, y1 + 1, x2 - 1,
+			y2 - 1, 0xA6BCEEFF);
+		RenderUtils.drawBorder2D(extractor, x1 + 3, y1 + 3, x2 - 3,
+			y2 - 3, 0x5086DFF8);
+
+		// A soft reflective sweep across the upper-left glass surface.
+		extractor.fill(x1 + 10, y1 + 10, x1 + 34, y1 + 11, 0x24FFFFFF);
+		extractor.fill(x1 + 10, y1 + 11, x1 + 11, y1 + 28, 0x18FFFFFF);
 
 		// Fine grid and center axes make direction and scale easier to read.
 		for(int i = 1; i <= 3; i++)
@@ -126,7 +139,7 @@ public final class RadarComponent extends Component
 	@Override
 	public int getDefaultWidth()
 	{
-		return 160;
+		return 112;
 	}
 
 	@Override
