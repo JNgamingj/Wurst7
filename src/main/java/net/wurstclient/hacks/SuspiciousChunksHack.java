@@ -46,6 +46,9 @@ public final class SuspiciousChunksHack extends Hack
 	private final Map<ChunkPos, Set<String>> evidence = new HashMap<>();
 	private final Map<ChunkPos, Set<BlockPos>> evidencePositions = new HashMap<>();
 	private final Map<BlockPos, String> clueBlocks = new HashMap<>();
+	private Map<ChunkPos, Set<String>> renderEvidence = Map.of();
+	private Map<ChunkPos, Set<BlockPos>> renderEvidencePositions = Map.of();
+	private Map<BlockPos, String> renderClueBlocks = Map.of();
 	private int scanY;
 	private BufferWithLayer buffer;
 	private RegionPos bufferRegion;
@@ -55,6 +58,8 @@ public final class SuspiciousChunksHack extends Hack
 	private int redstoneCount;
 	private int automationCount;
 	private int utilityCount;
+	private int lowestEvidenceY;
+	private int highestEvidenceY;
 
 	public SuspiciousChunksHack()
 	{
@@ -70,7 +75,9 @@ public final class SuspiciousChunksHack extends Hack
 	{
 		return getName() + " [" + suspiciousCount + " chunks | S:"
 			+ storageCount + " W:" + workstationCount + " R:" + redstoneCount
-			+ " A:" + automationCount + " F:" + utilityCount + "]";
+			+ " A:" + automationCount + " F:" + utilityCount
+			+ (suspiciousCount > 0 ? " | Y:" + lowestEvidenceY + "-"
+				+ highestEvidenceY : "") + "]";
 	}
 
 	@Override
@@ -91,7 +98,12 @@ public final class SuspiciousChunksHack extends Hack
 		evidence.clear();
 		evidencePositions.clear();
 		clueBlocks.clear();
+		renderEvidence = Map.of();
+		renderEvidencePositions = Map.of();
+		renderClueBlocks = Map.of();
 		suspiciousCount = 0;
+		lowestEvidenceY = 0;
+		highestEvidenceY = 0;
 		closeBuffer();
 	}
 
@@ -131,6 +143,9 @@ public final class SuspiciousChunksHack extends Hack
 		scanY++;
 		if(scanY >= MC.level.getMaxY())
 		{
+			renderEvidence = copySetMap(evidence);
+			renderEvidencePositions = copySetMap(evidencePositions);
+			renderClueBlocks = Map.copyOf(clueBlocks);
 			buildBuffer();
 			evidence.clear();
 			evidencePositions.clear();
@@ -170,15 +185,22 @@ public final class SuspiciousChunksHack extends Hack
 		return null;
 	}
 
+	private <K, V> Map<K, Set<V>> copySetMap(Map<K, Set<V>> source)
+	{
+		Map<K, Set<V>> copy = new HashMap<>();
+		source.forEach((key, values) -> copy.put(key, Set.copyOf(values)));
+		return Map.copyOf(copy);
+	}
+
 	private void buildBuffer()
 	{
 		closeBuffer();
 		bufferRegion = RenderUtils.getCameraRegion();
 		int threshold = minimumEvidence.getValueI();
 		Set<ChunkPos> candidates = new HashSet<>();
-		for(Map.Entry<ChunkPos, Set<String>> entry : evidence.entrySet())
+		for(Map.Entry<ChunkPos, Set<String>> entry : renderEvidence.entrySet())
 		{
-			int count = evidencePositions.getOrDefault(entry.getKey(), Set.of()).size();
+			int count = renderEvidencePositions.getOrDefault(entry.getKey(), Set.of()).size();
 			Set<String> types = entry.getValue();
 			boolean hasStrongClue = types.contains("storage")
 				|| types.contains("redstone-control")
@@ -194,7 +216,7 @@ public final class SuspiciousChunksHack extends Hack
 		utilityCount = 0;
 		for(ChunkPos chunk : candidates)
 		{
-			Set<String> types = evidence.getOrDefault(chunk, Set.of());
+			Set<String> types = renderEvidence.getOrDefault(chunk, Set.of());
 			if(types.contains("storage"))
 				storageCount++;
 			if(types.contains("workstation"))
@@ -205,6 +227,19 @@ public final class SuspiciousChunksHack extends Hack
 				automationCount++;
 			if(types.contains("utility-farm"))
 				utilityCount++;
+		}
+		lowestEvidenceY = Integer.MAX_VALUE;
+		highestEvidenceY = Integer.MIN_VALUE;
+		for(ChunkPos chunk : candidates)
+			for(BlockPos pos : renderEvidencePositions.getOrDefault(chunk, Set.of()))
+			{
+				lowestEvidenceY = Math.min(lowestEvidenceY, pos.getY());
+				highestEvidenceY = Math.max(highestEvidenceY, pos.getY());
+			}
+		if(candidates.isEmpty())
+		{
+			lowestEvidenceY = 0;
+			highestEvidenceY = 0;
 		}
 		buffer = BufferWithLayer.createAndUpload(WurstRenderLayers.ESP_LINES,
 			vc -> buildLines(vc, candidates, bufferRegion));
@@ -234,10 +269,10 @@ public final class SuspiciousChunksHack extends Hack
 			RenderUtils.drawLine(vc, x1, minY, z2, x1, maxY, z2, 0xFFFFFFFF);
 		}
 
-		for(Map.Entry<BlockPos, String> entry : clueBlocks.entrySet())
+		for(Map.Entry<BlockPos, String> entry : renderClueBlocks.entrySet())
 		{
 			BlockPos pos = entry.getKey();
-			ChunkPos chunk = new ChunkPos(pos);
+			ChunkPos chunk = new ChunkPos(pos.getX() >> 4, pos.getZ() >> 4);
 			if(!chunks.contains(chunk))
 				continue;
 			float x = pos.getX() - region.x();
