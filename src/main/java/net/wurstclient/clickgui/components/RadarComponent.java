@@ -47,20 +47,20 @@ public final class RadarComponent extends Component
 
 		// Layered translucent glass: cool tinted body, luminous rim,
 		// broad top reflection and a darker lower refraction band.
-		extractor.fill(x1 + 3, y1, x2 - 3, y2, 0xB80A1727);
-		extractor.fill(x1 + 1, y1 + 3, x2 - 1, y2 - 3, 0xB80A1727);
-		extractor.fill(x1 + 4, y1 + 4, x2 - 4, y2 - 4, 0x503B9AB8);
-		extractor.fill(x1 + 5, y1 + 5, x2 - 5, y1 + 25, 0x3EFFFFFF);
-		extractor.fill(x1 + 5, y1 + 6, x2 - 5, y1 + 7, 0x78FFFFFF);
-		extractor.fill(x1 + 6, y1 + 8, x1 + 8, y1 + 22, 0x30FFFFFF);
-		extractor.fill(x1 + 5, y2 - 12, x2 - 5, y2 - 5, 0x2814B8E8);
-		extractor.fill(x1 + 5, y2 - 5, x2 - 5, y2 - 4, 0x50000000);
-		extractor.fill(x1 + 4, y1 + 4, x1 + 5, y2 - 4, 0x70FFFFFF);
-		extractor.fill(x2 - 5, y1 + 4, x2 - 4, y2 - 4, 0x507BDCF5);
+		extractor.fill(x1 + 3, y1, x2 - 3, y2, 0x76101E2B);
+		extractor.fill(x1 + 1, y1 + 3, x2 - 1, y2 - 3, 0x76101E2B);
+		extractor.fill(x1 + 4, y1 + 4, x2 - 4, y2 - 4, 0x302B91AE);
+		extractor.fill(x1 + 5, y1 + 5, x2 - 5, y1 + 23, 0x26FFFFFF);
+		extractor.fill(x1 + 5, y1 + 6, x2 - 5, y1 + 7, 0x68FFFFFF);
+		extractor.fill(x1 + 6, y1 + 8, x1 + 8, y1 + 20, 0x24FFFFFF);
+		extractor.fill(x1 + 5, y2 - 13, x2 - 5, y2 - 5, 0x2014B8E8);
+		extractor.fill(x1 + 5, y2 - 5, x2 - 5, y2 - 4, 0x42000000);
+		extractor.fill(x1 + 4, y1 + 4, x1 + 5, y2 - 4, 0x58FFFFFF);
+		extractor.fill(x2 - 5, y1 + 4, x2 - 4, y2 - 4, 0x407BDCF5);
 		RenderUtils.drawBorder2D(extractor, x1 + 1, y1 + 1, x2 - 1,
-			y2 - 1, 0xA6BCEEFF);
+			y2 - 1, 0x8CBCEEFF);
 		RenderUtils.drawBorder2D(extractor, x1 + 3, y1 + 3, x2 - 3,
-			y2 - 3, 0x5086DFF8);
+			y2 - 3, 0x3886DFF8);
 
 		// A soft reflective sweep across the upper-left glass surface.
 		extractor.fill(x1 + 10, y1 + 10, x1 + 34, y1 + 11, 0x24FFFFFF);
@@ -139,12 +139,12 @@ public final class RadarComponent extends Component
 	@Override
 	public int getDefaultWidth()
 	{
-		return 112;
+		return 96;
 	}
 
 	@Override
 	public int getDefaultHeight()
 	{
-		return 160;
+		return 96;
 	}
 }
