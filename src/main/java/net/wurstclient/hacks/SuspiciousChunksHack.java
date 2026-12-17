@@ -31,7 +31,7 @@ import net.wurstclient.util.BufferWithLayer;
 import net.wurstclient.util.RegionPos;
 import net.wurstclient.util.RenderUtils;
 
-/** Highlights loaded chunks containing several independent player-use clues. */
+/** Highlights loaded chunks and marks the blocks that caused suspicion. */
 public final class SuspiciousChunksHack extends Hack
 	implements UpdateListener, RenderListener
 {
@@ -41,14 +41,20 @@ public final class SuspiciousChunksHack extends Hack
 		"Minimum evidence", 8, 4, 24, 1,
 		SliderSetting.ValueDisplay.INTEGER);
 	private final ColorSetting color = new ColorSetting("Color",
-		"Chunks with enough player-use evidence are highlighted in this color.",
+		"Color of chunks with enough player-use evidence.",
 		new Color(255, 80, 20));
 	private final Map<ChunkPos, Set<String>> evidence = new HashMap<>();
 	private final Map<ChunkPos, Set<BlockPos>> evidencePositions = new HashMap<>();
+	private final Map<BlockPos, String> clueBlocks = new HashMap<>();
 	private int scanY;
 	private BufferWithLayer buffer;
 	private RegionPos bufferRegion;
 	private int suspiciousCount;
+	private int storageCount;
+	private int workstationCount;
+	private int redstoneCount;
+	private int automationCount;
+	private int utilityCount;
 
 	public SuspiciousChunksHack()
 	{
@@ -62,7 +68,9 @@ public final class SuspiciousChunksHack extends Hack
 	@Override
 	public String getRenderName()
 	{
-		return getName() + " [" + suspiciousCount + " suspicious chunks]";
+		return getName() + " [" + suspiciousCount + " chunks | S:"
+			+ storageCount + " W:" + workstationCount + " R:" + redstoneCount
+			+ " A:" + automationCount + " F:" + utilityCount + "]";
 	}
 
 	@Override
@@ -82,6 +90,7 @@ public final class SuspiciousChunksHack extends Hack
 		EVENTS.remove(RenderListener.class, this);
 		evidence.clear();
 		evidencePositions.clear();
+		clueBlocks.clear();
 		suspiciousCount = 0;
 		closeBuffer();
 	}
@@ -90,6 +99,7 @@ public final class SuspiciousChunksHack extends Hack
 	{
 		evidence.clear();
 		evidencePositions.clear();
+		clueBlocks.clear();
 		suspiciousCount = 0;
 		closeBuffer();
 	}
@@ -116,6 +126,7 @@ public final class SuspiciousChunksHack extends Hack
 				ChunkPos chunk = new ChunkPos(pos.getX() >> 4, pos.getZ() >> 4);
 				evidence.computeIfAbsent(chunk, key -> new HashSet<>()).add(clue);
 				evidencePositions.computeIfAbsent(chunk, key -> new HashSet<>()).add(pos);
+				clueBlocks.put(pos.immutable(), clue);
 			}
 		scanY++;
 		if(scanY >= MC.level.getMaxY())
@@ -123,6 +134,7 @@ public final class SuspiciousChunksHack extends Hack
 			buildBuffer();
 			evidence.clear();
 			evidencePositions.clear();
+			clueBlocks.clear();
 			scanY = MC.level.getMinY();
 		}
 	}
@@ -131,13 +143,11 @@ public final class SuspiciousChunksHack extends Hack
 	{
 		String name = BlockUtils.getName(state.getBlock());
 		if(name.contains("chest") || name.contains("barrel")
-			|| name.contains("shulker_box"))
+			|| name.contains("shulker_box") || name.equals("minecraft:ender_chest"))
 			return "storage";
 		if(name.contains("furnace") || name.equals("minecraft:smoker")
 			|| name.equals("minecraft:blast_furnace")
-			|| name.equals("minecraft:anvil")
-			|| name.equals("minecraft:chipped_anvil")
-			|| name.equals("minecraft:damaged_anvil"))
+			|| name.contains("anvil"))
 			return "workstation";
 		if(name.contains("redstone_wire") || name.contains("repeater")
 			|| name.contains("comparator") || name.contains("redstone_torch")
@@ -177,6 +187,25 @@ public final class SuspiciousChunksHack extends Hack
 				candidates.add(entry.getKey());
 		}
 		suspiciousCount = candidates.size();
+		storageCount = 0;
+		workstationCount = 0;
+		redstoneCount = 0;
+		automationCount = 0;
+		utilityCount = 0;
+		for(ChunkPos chunk : candidates)
+		{
+			Set<String> types = evidence.getOrDefault(chunk, Set.of());
+			if(types.contains("storage"))
+				storageCount++;
+			if(types.contains("workstation"))
+				workstationCount++;
+			if(types.contains("redstone-control"))
+				redstoneCount++;
+			if(types.contains("automation"))
+				automationCount++;
+			if(types.contains("utility-farm"))
+				utilityCount++;
+		}
 		buffer = BufferWithLayer.createAndUpload(WurstRenderLayers.ESP_LINES,
 			vc -> buildLines(vc, candidates, bufferRegion));
 	}
@@ -204,6 +233,52 @@ public final class SuspiciousChunksHack extends Hack
 			RenderUtils.drawLine(vc, x2, minY, z2, x2, maxY, z2, 0xFFFFFFFF);
 			RenderUtils.drawLine(vc, x1, minY, z2, x1, maxY, z2, 0xFFFFFFFF);
 		}
+
+		for(Map.Entry<BlockPos, String> entry : clueBlocks.entrySet())
+		{
+			BlockPos pos = entry.getKey();
+			ChunkPos chunk = new ChunkPos(pos);
+			if(!chunks.contains(chunk))
+				continue;
+			float x = pos.getX() - region.x();
+			float y = pos.getY();
+			float z = pos.getZ() - region.z();
+			float x2 = x + 1;
+			float y2 = y + 1;
+			float z2 = z + 1;
+			int markerColor = getClueColor(entry.getValue());
+			drawBlockOutline(vc, x, y, z, x2, y2, z2, markerColor);
+		}
+	}
+
+	private int getClueColor(String clue)
+	{
+		return switch(clue)
+		{
+			case "storage" -> 0xFFFF4040;
+			case "workstation" -> 0xFFFFA020;
+			case "redstone-control" -> 0xFFFFFF40;
+			case "automation" -> 0xFFB060FF;
+			case "utility-farm" -> 0xFF40E080;
+			default -> 0xFFFFFFFF;
+		};
+	}
+
+	private void drawBlockOutline(VertexConsumer vc, float x1, float y1,
+		float z1, float x2, float y2, float z2, int c)
+	{
+		RenderUtils.drawLine(vc, x1, y1, z1, x2, y1, z1, c);
+		RenderUtils.drawLine(vc, x2, y1, z1, x2, y1, z2, c);
+		RenderUtils.drawLine(vc, x2, y1, z2, x1, y1, z2, c);
+		RenderUtils.drawLine(vc, x1, y1, z2, x1, y1, z1, c);
+		RenderUtils.drawLine(vc, x1, y2, z1, x2, y2, z1, c);
+		RenderUtils.drawLine(vc, x2, y2, z1, x2, y2, z2, c);
+		RenderUtils.drawLine(vc, x2, y2, z2, x1, y2, z2, c);
+		RenderUtils.drawLine(vc, x1, y2, z2, x1, y2, z1, c);
+		RenderUtils.drawLine(vc, x1, y1, z1, x1, y2, z1, c);
+		RenderUtils.drawLine(vc, x2, y1, z1, x2, y2, z1, c);
+		RenderUtils.drawLine(vc, x2, y1, z2, x2, y2, z2, c);
+		RenderUtils.drawLine(vc, x1, y1, z2, x1, y2, z2, c);
 	}
 
 	@Override
