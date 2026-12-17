@@ -65,7 +65,7 @@ public final class BaseFinderHack extends Hack
 		"minecraft:dripstone_block", "minecraft:emerald_ore", "minecraft:fern",
 		"minecraft:glow_lichen", "minecraft:gold_ore", "minecraft:granite",
 		"minecraft:grass", "minecraft:grass_block", "minecraft:gravel",
-		"minecraft:ice", "minecraft:infested_stone", "minecraft:iron_ore", "minecraft:flowering_azalea",
+		"minecraft:ice", "minecraft:packed_ice", "minecraft:blue_ice", "minecraft:frosted_ice", "minecraft:infested_stone", "minecraft:iron_ore", "minecraft:flowering_azalea",
 		"minecraft:flowering_azalea_leaves",
 		"minecraft:jungle_leaves", "minecraft:jungle_log", "minecraft:kelp",
 		"minecraft:kelp_plant", "minecraft:lapis_ore",
