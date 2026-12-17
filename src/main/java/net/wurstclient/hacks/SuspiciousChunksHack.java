@@ -51,6 +51,7 @@ public final class SuspiciousChunksHack extends Hack
 	private Map<BlockPos, String> renderClueBlocks = Map.of();
 	private int scanY;
 	private BufferWithLayer buffer;
+	private BufferWithLayer locatorBuffer;
 	private RegionPos bufferRegion;
 	private int suspiciousCount;
 	private int storageCount;
@@ -243,6 +244,35 @@ public final class SuspiciousChunksHack extends Hack
 		}
 		buffer = BufferWithLayer.createAndUpload(WurstRenderLayers.ESP_LINES,
 			vc -> buildLines(vc, candidates, bufferRegion));
+		// A separate full-height cyan cage keeps the suspicious chunk visible
+		// from the surface, while the existing white box stays tight around
+		// the actual evidence Y-levels.
+		locatorBuffer = BufferWithLayer.createAndUpload(
+			WurstRenderLayers.ESP_LINES,
+			vc -> buildLocatorLines(vc, candidates, bufferRegion));
+	}
+
+	private void buildLocatorLines(VertexConsumer vc, Set<ChunkPos> chunks,
+		RegionPos region)
+	{
+		float minY = MC.level.getMinY();
+		float maxY = MC.level.getMaxY();
+		for(ChunkPos chunk : chunks)
+		{
+			float x1 = chunk.getMinBlockX() - region.x();
+			float x2 = x1 + 16;
+			float z1 = chunk.getMinBlockZ() - region.z();
+			float z2 = z1 + 16;
+			// Full-height locator cage: cyan vertical edges plus a top frame.
+			RenderUtils.drawLine(vc, x1, minY, z1, x1, maxY, z1, 0xFF40DFFF);
+			RenderUtils.drawLine(vc, x2, minY, z1, x2, maxY, z1, 0xFF40DFFF);
+			RenderUtils.drawLine(vc, x2, minY, z2, x2, maxY, z2, 0xFF40DFFF);
+			RenderUtils.drawLine(vc, x1, minY, z2, x1, maxY, z2, 0xFF40DFFF);
+			RenderUtils.drawLine(vc, x1, maxY, z1, x2, maxY, z1, 0xFF40DFFF);
+			RenderUtils.drawLine(vc, x2, maxY, z1, x2, maxY, z2, 0xFF40DFFF);
+			RenderUtils.drawLine(vc, x2, maxY, z2, x1, maxY, z2, 0xFF40DFFF);
+			RenderUtils.drawLine(vc, x1, maxY, z2, x1, maxY, z1, 0xFF40DFFF);
+		}
 	}
 
 	private void buildLines(VertexConsumer vc, Set<ChunkPos> chunks,
@@ -337,6 +367,8 @@ public final class SuspiciousChunksHack extends Hack
 		matrixStack.pushPose();
 		RenderUtils.applyRegionalRenderOffset(matrixStack, bufferRegion);
 		buffer.draw(matrixStack, color.getColorF(), 1F);
+		if(locatorBuffer != null)
+			locatorBuffer.draw(matrixStack, 0xFF40DFFF);
 		matrixStack.popPose();
 	}
 
@@ -344,7 +376,10 @@ public final class SuspiciousChunksHack extends Hack
 	{
 		if(buffer != null)
 			buffer.close();
+		if(locatorBuffer != null)
+			locatorBuffer.close();
 		buffer = null;
+		locatorBuffer = null;
 		bufferRegion = null;
 	}
 }
