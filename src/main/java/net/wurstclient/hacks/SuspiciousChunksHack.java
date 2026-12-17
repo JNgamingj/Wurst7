@@ -252,21 +252,31 @@ public final class SuspiciousChunksHack extends Hack
 		int maxY = MC.level.getMaxY();
 		for(ChunkPos chunk : chunks)
 		{
+			Set<BlockPos> positions =
+				renderEvidencePositions.getOrDefault(chunk, Set.of());
+			int clueMinY = positions.stream().mapToInt(BlockPos::getY)
+				.min().orElse(MC.player.blockPosition().getY());
+			int clueMaxY = positions.stream().mapToInt(BlockPos::getY)
+				.max().orElse(clueMinY);
+			// Tight vertical bounds show the actual evidence band, not the
+			// entire world height (which can span more than 300 blocks).
+			int y1 = Math.max(minY, clueMinY - 3);
+			int y2 = Math.min(maxY, clueMaxY + 4);
 			float x1 = chunk.getMinBlockX() - region.x();
 			float x2 = x1 + 16;
 			float z1 = chunk.getMinBlockZ() - region.z();
 			float z2 = z1 + 16;
-			for(int y : new int[]{minY, maxY})
+			for(int y : new int[]{y1, y2})
 			{
 				RenderUtils.drawLine(vc, x1, y, z1, x2, y, z1, 0xFFFFFFFF);
 				RenderUtils.drawLine(vc, x2, y, z1, x2, y, z2, 0xFFFFFFFF);
 				RenderUtils.drawLine(vc, x2, y, z2, x1, y, z2, 0xFFFFFFFF);
 				RenderUtils.drawLine(vc, x1, y, z2, x1, y, z1, 0xFFFFFFFF);
 			}
-			RenderUtils.drawLine(vc, x1, minY, z1, x1, maxY, z1, 0xFFFFFFFF);
-			RenderUtils.drawLine(vc, x2, minY, z1, x2, maxY, z1, 0xFFFFFFFF);
-			RenderUtils.drawLine(vc, x2, minY, z2, x2, maxY, z2, 0xFFFFFFFF);
-			RenderUtils.drawLine(vc, x1, minY, z2, x1, maxY, z2, 0xFFFFFFFF);
+			RenderUtils.drawLine(vc, x1, y1, z1, x1, y2, z1, 0xFFFFFFFF);
+			RenderUtils.drawLine(vc, x2, y1, z1, x2, y2, z1, 0xFFFFFFFF);
+			RenderUtils.drawLine(vc, x2, y1, z2, x2, y2, z2, 0xFFFFFFFF);
+			RenderUtils.drawLine(vc, x1, y1, z2, x1, y2, z2, 0xFFFFFFFF);
 		}
 
 		for(Map.Entry<BlockPos, String> entry : renderClueBlocks.entrySet())
