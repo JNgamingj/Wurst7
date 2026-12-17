@@ -49,6 +49,10 @@ public final class RadarHack extends Hack implements UpdateListener
 		"Map scale in blocks. Players beyond this range are shown at the edge.",
 		1024, 64, 4096, 64, ValueDisplay.INTEGER);
 
+	private final SliderSetting alertRadius = new SliderSetting("Popup radius",
+		"Show the radar only while a live player is within this distance.",
+		512, 64, 4096, 64, ValueDisplay.INTEGER);
+
 	private final CheckboxSetting rotate =
 		new CheckboxSetting("Rotate with player", true);
 
@@ -71,6 +75,7 @@ public final class RadarHack extends Hack implements UpdateListener
 		super("Radar");
 		setCategory(Category.RENDER);
 		addSetting(radius);
+		addSetting(alertRadius);
 		addSetting(rotate);
 		entityFilters.forEach(this::addSetting);
 
@@ -95,7 +100,7 @@ public final class RadarHack extends Hack implements UpdateListener
 	protected void onEnable()
 	{
 		EVENTS.add(UpdateListener.class, this);
-		window.setInvisible(false);
+		window.setInvisible(true);
 	}
 
 	@Override
@@ -128,6 +133,11 @@ public final class RadarHack extends Hack implements UpdateListener
 
 		List<Avatar> visiblePlayers = stream.collect(Collectors.toList());
 		entities.addAll(visiblePlayers);
+
+		double nearestLiveDistance = visiblePlayers.stream()
+			.mapToDouble(player -> MC.player.distanceTo(player))
+			.min().orElse(Double.POSITIVE_INFINITY);
+		window.setInvisible(nearestLiveDistance > alertRadius.getValue());
 
 		for(Avatar player : visiblePlayers)
 		{
@@ -198,6 +208,11 @@ public final class RadarHack extends Hack implements UpdateListener
 	public double getRadius()
 	{
 		return radius.getValue();
+	}
+
+	public double getAlertRadius()
+	{
+		return alertRadius.getValue();
 	}
 
 	public boolean isRotateEnabled()
