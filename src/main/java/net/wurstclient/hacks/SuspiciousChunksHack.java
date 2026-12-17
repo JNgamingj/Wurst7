@@ -129,9 +129,16 @@ public final class SuspiciousChunksHack extends Hack
 
 	private String getClue(BlockState state)
 	{
-		if(BlockUtils.isInteractive(state))
-			return "interactive";
 		String name = BlockUtils.getName(state.getBlock());
+		if(name.contains("chest") || name.contains("barrel")
+			|| name.contains("shulker_box"))
+			return "storage";
+		if(name.contains("furnace") || name.equals("minecraft:smoker")
+			|| name.equals("minecraft:blast_furnace")
+			|| name.equals("minecraft:anvil")
+			|| name.equals("minecraft:chipped_anvil")
+			|| name.equals("minecraft:damaged_anvil"))
+			return "workstation";
 		if(name.contains("redstone_wire") || name.contains("repeater")
 			|| name.contains("comparator") || name.contains("redstone_torch")
 			|| name.endsWith("_button") || name.endsWith("_pressure_plate")
@@ -163,8 +170,10 @@ public final class SuspiciousChunksHack extends Hack
 		{
 			int count = evidencePositions.getOrDefault(entry.getKey(), Set.of()).size();
 			Set<String> types = entry.getValue();
-			if(count >= threshold && (types.size() >= 2
-				|| types.contains("interactive") && count >= threshold + 2))
+			boolean hasStrongClue = types.contains("storage")
+				|| types.contains("redstone-control")
+				|| types.contains("automation");
+			if(count >= threshold && types.size() >= 2 && hasStrongClue)
 				candidates.add(entry.getKey());
 		}
 		suspiciousCount = candidates.size();
