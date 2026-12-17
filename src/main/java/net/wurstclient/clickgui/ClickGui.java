@@ -736,6 +736,13 @@ public final class ClickGui
 			int yc2 = yc1 + 2;
 			extractor.fill(xc1, yc2, xc2, yc1, windowBgColor);
 			
+			// Liquid-glass tint and reflections on the window surface.
+			extractor.fill(x1 + 2, y3 + 1, x2 - 2, y2 - 1, 0x2416A9D6);
+			extractor.fill(x1 + 4, y3 + 1, x2 - 4, y3 + 2, 0x48FFFFFF);
+			extractor.fill(x1 + 4, y3 + 2, x2 - 4, y3 + 5, 0x18FFFFFF);
+			extractor.fill(x1 + 3, y2 - 2, x2 - 3, y2 - 1, 0x30000000);
+			extractor.fill(x1 + 2, y3 + 2, x1 + 3, y2 - 2, 0x30FFFFFF);
+
 			// render children
 			int cMouseX = mouseX - x1;
 			int cMouseY = mouseY - y4;
@@ -798,6 +805,13 @@ public final class ClickGui
 		// behind title
 		extractor.fill(x1, y1, x3, y3, titleBgColor);
 		
+		// Frosted title-bar glass with a bright upper edge and soft sheen.
+		extractor.fill(x1 + 1, y1 + 1, x2 - 1, y1 + 2, 0x68FFFFFF);
+		extractor.fill(x1 + 1, y1 + 2, x2 - 1, y3 - 1, 0x2517BCE8);
+		extractor.fill(x1 + 2, y3 - 2, x2 - 2, y3 - 1, 0x408CEBFF);
+		RenderUtils.drawBorder2D(extractor, x1 + 1, y1 + 1, x2 - 1,
+			y2 - 1, 0x508FE8FF);
+
 		// window title
 		Font tr = MC.font;
 		String title = tr.substrByWidth(
