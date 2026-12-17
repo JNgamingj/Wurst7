@@ -370,11 +370,15 @@ public final class BaseFinderHack extends Hack
 			// not room walls. Keep sparse, bounded structures as room candidates.
 			double boxVolume = (double)width * height * depth;
 			double fillRatio = component.size() / boxVolume;
-			boolean hasNearbyStorage = storageBlocks.stream().anyMatch(storage ->
-				Math.abs(storage.getX() - minX) <= width + 8
-					&& Math.abs(storage.getZ() - minZ) <= depth + 8
-					&& storage.getY() >= minY - 8
-					&& storage.getY() <= maxY + 8);
+			boolean hasNearbyStorage = false;
+			for(BlockPos storage : storageBlocks)
+				if(storage.getX() >= minX - 8 && storage.getX() <= maxX + 8
+					&& storage.getZ() >= minZ - 8 && storage.getZ() <= maxZ + 8
+					&& storage.getY() >= minY - 8 && storage.getY() <= maxY + 8)
+				{
+					hasNearbyStorage = true;
+					break;
+				}
 			if(component.size() >= 20 && width >= 4 && depth >= 4
 				&& height >= 3 && height <= 16
 				&& width <= 48 && depth <= 48
