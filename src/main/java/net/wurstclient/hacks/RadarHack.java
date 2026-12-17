@@ -9,12 +9,12 @@ package net.wurstclient.hacks;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.Interaction;
-import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Avatar;
 import net.wurstclient.Category;
 import net.wurstclient.SearchTags;
 import net.wurstclient.clickgui.Window;
@@ -33,6 +33,7 @@ public final class RadarHack extends Hack implements UpdateListener
 {
 	private final Window window;
 	private final ArrayList<Entity> entities = new ArrayList<>();
+	private Avatar nearestPlayer;
 	
 	private final SliderSetting radius = new SliderSetting("Radius",
 		"Radius in blocks.", 100, 1, 100, 1, ValueDisplay.INTEGER);
@@ -69,6 +70,16 @@ public final class RadarHack extends Hack implements UpdateListener
 	}
 	
 	@Override
+	public String getRenderName()
+	{
+		if(MC.player == null || nearestPlayer == null)
+			return getName() + " [no nearby players]";
+		
+		return getName() + " [nearest: "
+			+ Math.round(MC.player.distanceTo(nearestPlayer)) + " blocks]";
+	}
+	
+	@Override
 	protected void onEnable()
 	{
 		EVENTS.add(UpdateListener.class, this);
@@ -86,13 +97,24 @@ public final class RadarHack extends Hack implements UpdateListener
 	public void onUpdate()
 	{
 		entities.clear();
-		Stream<Entity> stream = EntityUtils.getAliveEntities()
-			.filter(e -> e instanceof LivingEntity || e instanceof Interaction)
-			.filter(EntityUtils.IS_NOT_SELF);
+		nearestPlayer = null;
+		if(MC.player == null)
+			return;
 		
+		Stream<Avatar> stream = EntityUtils.getAliveEntities(Avatar.class)
+			.filter(EntityUtils.IS_NOT_SELF)
+			.filter(e -> MC.player.distanceTo(e) <= radius.getValue());
 		stream = entityFilters.applyTo(stream);
-		
 		entities.addAll(stream.collect(Collectors.toList()));
+		nearestPlayer = entities.stream().filter(Avatar.class::isInstance)
+			.map(Avatar.class::cast)
+			.min(Comparator.comparingDouble(MC.player::distanceTo))
+			.orElse(null);
+	}
+	
+	public Avatar getNearestPlayer()
+	{
+		return nearestPlayer;
 	}
 	
 	public Window getWindow()

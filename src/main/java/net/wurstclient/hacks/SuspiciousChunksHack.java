@@ -38,7 +38,7 @@ public final class SuspiciousChunksHack extends Hack
 	private final SliderSetting range = new SliderSetting("Range", 64, 16, 128,
 		1, SliderSetting.ValueDisplay.INTEGER);
 	private final SliderSetting minimumEvidence = new SliderSetting(
-		"Minimum evidence", 4, 2, 12, 1,
+		"Minimum evidence", 8, 4, 24, 1,
 		SliderSetting.ValueDisplay.INTEGER);
 	private final ColorSetting color = new ColorSetting("Color",
 		"Chunks with enough player-use evidence are highlighted in this color.",

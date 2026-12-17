@@ -106,6 +106,8 @@ public final class RadarComponent extends Component
 	{
 		if(WURST.getFriends().isFriend(e))
 			return 0xFF0000FF;
+		if(e == hack.getNearestPlayer())
+			return 0xFFFFFF00;
 		if(e instanceof Avatar)
 			return 0xFFFF0000;
 		if(e instanceof Mob mob)
