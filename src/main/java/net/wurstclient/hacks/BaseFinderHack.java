@@ -163,6 +163,12 @@ public final class BaseFinderHack extends Hack
 	private int counter;
 	private int roomCount;
 	private int scanY;
+	private int scanMinY;
+	private int scanMaxY;
+	private int scanCenterX;
+	private int scanCenterZ;
+	private int previewLayerCounter;
+	private boolean scanInitialized;
 	
 	private RegionPos lastRegion;
 	
@@ -200,7 +206,8 @@ public final class BaseFinderHack extends Hack
 		// reset timer
 		messageTimer = 0;
 		roomCount = 0;
-		scanY = MC.level == null ? 0 : MC.level.getMinY();
+		scanInitialized = false;
+		previewLayerCounter = 0;
 		blockNames = new ArrayList<>(naturalBlocks.getBlockNames());
 		Collections.sort(blockNames);
 		
@@ -263,19 +270,18 @@ public final class BaseFinderHack extends Hack
 		if(MC.player == null || MC.level == null)
 			return;
 		
-		// Scan one complete horizontal slice per tick. Unlike the old 64-layer
-		// sampling, this visits every Y level and never stops at an arbitrary
-		// 10,000-block cap. Only client-loaded chunks are queried.
-		if(scanY < MC.level.getMinY() || scanY >= MC.level.getMaxY())
-			scanY = MC.level.getMinY();
+		// Scan a useful vertical window around the player instead of waiting
+		// for every layer in the entire world. The scan center stays fixed for
+		// one pass, so walking does not keep moving the goalposts.
+		if(!scanInitialized)
+			startScanPass();
 		
-		BlockPos playerPos = BlockPos.containing(MC.player.getX(), 0, MC.player.getZ());
 		int r = range.getValueI();
 		for(int x = -r; x <= r; x++)
 			for(int z = -r; z <= r; z++)
 			{
-				BlockPos pos = new BlockPos(playerPos.getX() + x, scanY,
-					playerPos.getZ() + z);
+				BlockPos pos = new BlockPos(scanCenterX + x, scanY,
+					scanCenterZ + z);
 				if(!MC.level.hasChunkAt(pos))
 					continue;
 				if(Collections.binarySearch(blockNames, BlockUtils.getName(pos)) >= 0)
@@ -287,21 +293,43 @@ public final class BaseFinderHack extends Hack
 		
 		scanY++;
 		counter = matchingBlocks.size();
-		if(scanY < MC.level.getMaxY())
+		previewLayerCounter++;
+		
+		// Publish partial results several times during a pass. This means the
+		// first highlights appear quickly instead of waiting for the whole scan.
+		if(previewLayerCounter >= 12)
+		{
+			previewLayerCounter = 0;
+			vertices = BlockVertexCompiler.compile(matchingBlocks);
+			storageVertices = BlockVertexCompiler.compile(storageBlocks);
+			uploadBuffers(RenderUtils.getCameraRegion());
+		}
+		
+		if(scanY < scanMaxY)
 			return;
 		
-		// One full-height pass is complete. Rebuild the ESP buffers once, then
-		// start a fresh pass so chunks loaded later can be discovered as well.
+		// Finish the pass with room detection and a final buffer refresh.
 		roomLikeBlocks = findRoomLikeBlocks();
 		vertices = BlockVertexCompiler.compile(matchingBlocks);
 		storageVertices = BlockVertexCompiler.compile(storageBlocks);
 		roomVertices = BlockVertexCompiler.compile(roomLikeBlocks);
 		RegionPos region = RenderUtils.getCameraRegion();
 		uploadBuffers(region);
-		roomCount = Math.max(roomCount, 0);
-		scanY = MC.level.getMinY();
 		matchingBlocks.clear();
 		storageBlocks.clear();
+		startScanPass();
+	}
+	
+	private void startScanPass()
+	{
+		int playerY = MC.player.blockPosition().getY();
+		scanCenterX = MC.player.blockPosition().getX();
+		scanCenterZ = MC.player.blockPosition().getZ();
+		scanMinY = Math.max(MC.level.getMinY(), playerY - 96);
+		scanMaxY = Math.min(MC.level.getMaxY(), playerY + 33);
+		scanY = scanMinY;
+		previewLayerCounter = 0;
+		scanInitialized = true;
 	}
 
 	private void uploadBuffers(RegionPos region)
