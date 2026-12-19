@@ -168,6 +168,7 @@ public final class BaseFinderHack extends Hack
 	private int scanCenterX;
 	private int scanCenterZ;
 	private int previewLayerCounter;
+	private int scanIndex;
 	private boolean scanInitialized;
 	
 	private RegionPos lastRegion;
@@ -277,27 +278,43 @@ public final class BaseFinderHack extends Hack
 			startScanPass();
 		
 		int r = range.getValueI();
-		for(int x = -r; x <= r; x++)
-			for(int z = -r; z <= r; z++)
+		int diameter = r * 2 + 1;
+		int layerSize = diameter * diameter;
+		long deadline = System.nanoTime() + 1_500_000L;
+		int processed = 0;
+		
+		// Limit work per tick by both time and block count. This keeps scanning
+		// from monopolizing the client thread and causing frame-time spikes.
+		while(scanY < scanMaxY && processed < 2048
+			&& System.nanoTime() < deadline)
+		{
+			int x = scanIndex / diameter - r;
+			int z = scanIndex % diameter - r;
+			BlockPos pos = new BlockPos(scanCenterX + x, scanY,
+				scanCenterZ + z);
+			if(MC.level.hasChunkAt(pos)
+				&& Collections.binarySearch(blockNames, BlockUtils.getName(pos)) < 0)
 			{
-				BlockPos pos = new BlockPos(scanCenterX + x, scanY,
-					scanCenterZ + z);
-				if(!MC.level.hasChunkAt(pos))
-					continue;
-				if(Collections.binarySearch(blockNames, BlockUtils.getName(pos)) >= 0)
-					continue;
 				matchingBlocks.add(pos);
 				if(BlockUtils.isInteractive(MC.level.getBlockState(pos)))
 					storageBlocks.add(pos);
 			}
+			
+			scanIndex++;
+			processed++;
+			if(scanIndex >= layerSize)
+			{
+				scanIndex = 0;
+				scanY++;
+				previewLayerCounter++;
+			}
+		}
 		
-		scanY++;
 		counter = matchingBlocks.size();
-		previewLayerCounter++;
 		
-		// Publish partial results several times during a pass. This means the
-		// first highlights appear quickly instead of waiting for the whole scan.
-		if(previewLayerCounter >= 12)
+		// Refresh partial highlights only after a substantial amount of work;
+		// buffer compilation itself can be expensive on large result sets.
+		if(previewLayerCounter >= 32 && scanY < scanMaxY)
 		{
 			previewLayerCounter = 0;
 			vertices = BlockVertexCompiler.compile(matchingBlocks);
@@ -328,6 +345,7 @@ public final class BaseFinderHack extends Hack
 		scanMinY = Math.max(MC.level.getMinY(), playerY - 96);
 		scanMaxY = Math.min(MC.level.getMaxY(), playerY + 33);
 		scanY = scanMinY;
+		scanIndex = 0;
 		previewLayerCounter = 0;
 		scanInitialized = true;
 	}
